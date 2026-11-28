@@ -27,15 +27,19 @@ function freshTrack() {
   return {semitones: 0, fine: 0, applied: 0, applying: false, graph: null};
 }
 
-export function setupTrackPitch(audio, feedback) {
+export function setupTrackPitch(audio, feedback, settings, settingsFeedback) {
   let track = freshTrack();
   let context;
   let feedbackTimer;
 
   function show(message) {
     clearTimeout(feedbackTimer);
-    feedback.textContent = message;
-    if (message) feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 1600);
+    feedback.textContent = '';
+    settingsFeedback.textContent = '';
+    if (!message) return;
+    const target = settings.open ? settingsFeedback : feedback;
+    target.textContent = message;
+    feedbackTimer = setTimeout(() => { target.textContent = ''; }, 1600);
   }
 
   function release(session) {
@@ -50,14 +54,19 @@ export function setupTrackPitch(audio, feedback) {
     audio.muted = graph.wasMuted;
   }
 
-  function reset() {
+  function resetPitch() {
     release(track);
     track = freshTrack();
     show('');
   }
 
+  function reset() {
+    audio.playbackRate = 1;
+    resetPitch();
+  }
+
   function unavailable() {
-    reset();
+    resetPitch();
     show('Transposition indisponible pour cet audio.');
   }
 
@@ -159,6 +168,17 @@ export function setupTrackPitch(audio, feedback) {
     transpose(semitones) {
       track.semitones += semitones;
       apply(track);
+    },
+    setSpeed(percent) {
+      if (!audio.hasAttribute('src') || !audio.currentSrc) {
+        show('Vitesse indisponible pour cet audio.');
+        return;
+      }
+      const rate = percent / 100;
+      if (audio.playbackRate === rate) return;
+      audio.preservesPitch = true;
+      audio.playbackRate = rate;
+      show(`Vitesse · ${percent} % · ${formatOffset(track.applied)}`);
     },
   };
 }

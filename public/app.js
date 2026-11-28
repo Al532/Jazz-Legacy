@@ -12,7 +12,7 @@ import {setupTrackPitch} from './track-pitch.mjs';
 const $ = id => document.getElementById(id);
 const STORAGE = 'heads-standards-v1';
 const audio = $('audio');
-const trackPitch = setupTrackPitch(audio, $('pitch-status'));
+const trackPitch = setupTrackPitch(audio, $('pitch-status'), $('settings-dialog'), $('midi-track-feedback'));
 const cover = $('player-cover');
 let coverIds = [];
 cover.addEventListener('load', () => { cover.hidden = false; });
@@ -658,8 +658,9 @@ $('back-five').addEventListener('click', () => jumpBy(-5));
 $('forward-five').addEventListener('click', () => jumpBy(5));
 setupMidi({
   jumpBy,
-  fineTune: cents => { if (positionReady) trackPitch.fineTune(cents); },
-  transpose: semitones => { if (positionReady) trackPitch.transpose(semitones); },
+  fineTune: cents => { if (positionReady && !youtubePlayer) trackPitch.fineTune(cents); },
+  transpose: semitones => { if (positionReady && !youtubePlayer) trackPitch.transpose(semitones); },
+  setSpeed: percent => { if (positionReady && !youtubePlayer) trackPitch.setSpeed(percent); },
 });
 $('share-version').addEventListener('click', () => {
   const version = library.publicRecording(currentId);

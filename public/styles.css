@@ -128,6 +128,9 @@ input[type=search], select, .dialog input, .import-panel input { width: 100%; pa
 .midi-row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .65rem 0; }
 .midi-row > div { flex: 1 0 8rem; }
 .midi-row span { display: block; color: var(--muted); font-size: .88rem; }
+.dialog .midi-cc-mode { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: -.25rem 0 .75rem; color: var(--muted); font-size: .83rem; }
+.dialog .midi-cc-mode[hidden] { display: none; }
+.midi-cc-mode select { width: auto; max-width: 100%; font-size: inherit; }
 .midi-hint { color: var(--muted); font-size: .88rem; }
 .pitch-status:not(:empty) { top: max(1rem, env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: calc(100vw - 2rem); pointer-events: none; }
 #midi-status { color: var(--muted); margin-bottom: 0; }

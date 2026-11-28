@@ -178,14 +178,32 @@
       <button id="midi-up-learn" class="btn-outline" type="button" aria-label="MIDI Learn pour monter d’un demi-ton" aria-pressed="false" disabled>MIDI Learn</button>
       <button id="midi-up-clear" class="btn-outline" type="button" aria-label="Effacer l’assignation MIDI pour monter d’un demi-ton" hidden>Effacer</button>
     </div>
+    <label class="midi-cc-mode" hidden>Déclenchement du CC
+      <select id="midi-up-mode" aria-label="Déclenchement du CC pour monter d’un demi-ton">
+        <option value="press">À l’appui (valeur non nulle)</option>
+        <option value="any">À chaque message (bouton à bascule)</option>
+      </select>
+    </label>
     <div class="midi-row">
       <div><strong>Transposer d’un demi-ton vers le bas</strong><span id="midi-down-binding">Non assigné</span></div>
       <button id="midi-down-learn" class="btn-outline" type="button" aria-label="MIDI Learn pour descendre d’un demi-ton" aria-pressed="false" disabled>MIDI Learn</button>
       <button id="midi-down-clear" class="btn-outline" type="button" aria-label="Effacer l’assignation MIDI pour descendre d’un demi-ton" hidden>Effacer</button>
     </div>
-    <p class="midi-hint">L’accord fin utilise un CC continu (0 à 127). Les deux commandes de transposition utilisent des boutons CC momentanés. La hauteur revient à l’original à la piste suivante. Disponible sur les pistes audio prises en charge par le lecteur. Les vidéos YouTube intégrées gardent leur hauteur d’origine.</p>
+    <label class="midi-cc-mode" hidden>Déclenchement du CC
+      <select id="midi-down-mode" aria-label="Déclenchement du CC pour descendre d’un demi-ton">
+        <option value="press">À l’appui (valeur non nulle)</option>
+        <option value="any">À chaque message (bouton à bascule)</option>
+      </select>
+    </label>
+    <div class="midi-row">
+      <div><strong>Vitesse de lecture (50 à 100 %)</strong><span id="midi-speed-binding">Non assigné</span></div>
+      <button id="midi-speed-learn" class="btn-outline" type="button" aria-label="MIDI Learn pour la vitesse de lecture" aria-pressed="false" disabled>MIDI Learn</button>
+      <button id="midi-speed-clear" class="btn-outline" type="button" aria-label="Effacer l’assignation MIDI pour la vitesse de lecture" hidden>Effacer</button>
+    </div>
+    <p class="midi-hint">Utilise des CC continus pour l’accord fin et la vitesse, et des boutons CC ou des notes MIDI pour les demi-tons. La hauteur et la vitesse reviennent à l’original à la piste suivante. Ces réglages s’appliquent aux pistes audio du lecteur.</p>
     <button id="midi-enable" class="btn-outline" type="button" hidden>Activer le MIDI</button>
     <p id="midi-status" role="status"></p>
+    <div id="midi-track-feedback" class="share-status pitch-status" role="status"></div>
   </section>
 </dialog>
 <dialog id="share-dialog" class="dialog" aria-labelledby="share-heading">
