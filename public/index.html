@@ -168,6 +168,22 @@
       <button id="midi-forward-learn" class="btn-outline" type="button" aria-label="MIDI Learn pour avancer de 2 s" aria-pressed="false" disabled>MIDI Learn</button>
       <button id="midi-forward-clear" class="btn-outline" type="button" aria-label="Effacer la commande MIDI pour avancer de 2 s" hidden>Effacer</button>
     </div>
+    <div class="midi-row">
+      <div><strong>Accord fin (−50 à +50 cents)</strong><span id="midi-fine-binding">Non assigné</span></div>
+      <button id="midi-fine-learn" class="btn-outline" type="button" aria-label="MIDI Learn pour l’accord fin" aria-pressed="false" disabled>MIDI Learn</button>
+      <button id="midi-fine-clear" class="btn-outline" type="button" aria-label="Effacer l’assignation MIDI pour l’accord fin" hidden>Effacer</button>
+    </div>
+    <div class="midi-row">
+      <div><strong>Transposer d’un demi-ton vers le haut</strong><span id="midi-up-binding">Non assigné</span></div>
+      <button id="midi-up-learn" class="btn-outline" type="button" aria-label="MIDI Learn pour monter d’un demi-ton" aria-pressed="false" disabled>MIDI Learn</button>
+      <button id="midi-up-clear" class="btn-outline" type="button" aria-label="Effacer l’assignation MIDI pour monter d’un demi-ton" hidden>Effacer</button>
+    </div>
+    <div class="midi-row">
+      <div><strong>Transposer d’un demi-ton vers le bas</strong><span id="midi-down-binding">Non assigné</span></div>
+      <button id="midi-down-learn" class="btn-outline" type="button" aria-label="MIDI Learn pour descendre d’un demi-ton" aria-pressed="false" disabled>MIDI Learn</button>
+      <button id="midi-down-clear" class="btn-outline" type="button" aria-label="Effacer l’assignation MIDI pour descendre d’un demi-ton" hidden>Effacer</button>
+    </div>
+    <p class="midi-hint">L’accord fin utilise un CC continu (0 à 127). Les deux commandes de transposition utilisent des boutons CC momentanés. La hauteur revient à l’original à la piste suivante. Disponible sur les pistes audio prises en charge par le lecteur. Les vidéos YouTube intégrées gardent leur hauteur d’origine.</p>
     <button id="midi-enable" class="btn-outline" type="button" hidden>Activer le MIDI</button>
     <p id="midi-status" role="status"></p>
   </section>
@@ -180,6 +196,7 @@
   <label for="share-url">Lien à copier</label>
   <input id="share-url" type="url" readonly autofocus>
 </dialog>
+<div id="pitch-status" class="share-status pitch-status" role="status"></div>
 <div id="share-status" class="share-status" role="status"></div>
 <audio id="audio" preload="metadata"></audio>
 <script defer src="/supabase.js"></script>

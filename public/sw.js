@@ -1,9 +1,10 @@
-const CACHE = 'jazz-legacy-shell-v39';
+const CACHE = 'jazz-legacy-shell-v40';
 const CATALOGUE = '/catalogue-data.json';
 const FILES = [
   '/', '/styles.css', '/app.js', '/lib.mjs', '/listening.mjs', '/loudness.mjs',
   '/library-ui.mjs', '/account.mjs', '/sync.mjs', '/supabase.js', '/supabase-config.mjs',
   '/offline.mjs', '/youtube-import.mjs', '/youtube-player.mjs', '/midi.mjs', '/manifest.webmanifest',
+  '/track-pitch.mjs', '/signalsmith-stretch.mjs',
   '/icon.png', '/icon-192.png',
 ];
 

@@ -7,10 +7,12 @@ import {offlineAudio} from './offline.mjs';
 import {setupYouTubeImport, youtubeThumbnail} from './youtube-import.mjs';
 import {embedYouTube} from './youtube-player.mjs';
 import {setupMidi} from './midi.mjs';
+import {setupTrackPitch} from './track-pitch.mjs';
 
 const $ = id => document.getElementById(id);
 const STORAGE = 'heads-standards-v1';
 const audio = $('audio');
+const trackPitch = setupTrackPitch(audio, $('pitch-status'));
 const cover = $('player-cover');
 let coverIds = [];
 cover.addEventListener('load', () => { cover.hidden = false; });
@@ -89,6 +91,7 @@ function updateLibraryPlayback() {
   if (currentId && !current()) {
     operation++;
     currentId = null;
+    trackPitch.reset();
     positionReady = false;
     youtubePlayer?.close();
     youtubePlayer = undefined;
@@ -154,6 +157,7 @@ function listen(versions, label, mode, gesture = true, autoplay = true, firstId)
     playItem(pending.shift());
     if (fromRadioButton) $('play').focus({preventScroll: true});
   } else {
+    if (currentId !== scope[0]) trackPitch.reset();
     currentId = scope[0];
     pending = shuffle(scope.slice(1));
     updatePlayerUi();
@@ -380,6 +384,7 @@ function autoAdvance(){
   advanceGuard = true;
   if (!canGoNext()) {
     pause();
+    trackPitch.reset();
     seekTo(0);
   } else next({automatic: true});
 }
@@ -400,6 +405,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
   playingYouTube = false;
   unloadAudio?.();
   audio.pause();
+  trackPitch.reset();
   audio.removeAttribute('src');
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = undefined;
@@ -650,7 +656,11 @@ function jumpBy(delta) {
 }
 $('back-five').addEventListener('click', () => jumpBy(-5));
 $('forward-five').addEventListener('click', () => jumpBy(5));
-setupMidi(jumpBy);
+setupMidi({
+  jumpBy,
+  fineTune: cents => { if (positionReady) trackPitch.fineTune(cents); },
+  transpose: semitones => { if (positionReady) trackPitch.transpose(semitones); },
+});
 $('share-version').addEventListener('click', () => {
   const version = library.publicRecording(currentId);
   if (version) shareLink('version', version.id, [version.title, version.artist].filter(Boolean).join(' – '));

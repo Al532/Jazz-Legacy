@@ -128,6 +128,8 @@ input[type=search], select, .dialog input, .import-panel input { width: 100%; pa
 .midi-row { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .65rem 0; }
 .midi-row > div { flex: 1 0 8rem; }
 .midi-row span { display: block; color: var(--muted); font-size: .88rem; }
+.midi-hint { color: var(--muted); font-size: .88rem; }
+.pitch-status:not(:empty) { top: max(1rem, env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: calc(100vw - 2rem); pointer-events: none; }
 #midi-status { color: var(--muted); margin-bottom: 0; }
 .close { font-size: 1.55rem; }
 .mini-player { display: none; }
@@ -142,7 +144,7 @@ input[type=search], select, .dialog input, .import-panel input { width: 100%; pa
   .mini-track > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   .mini-track span { color: var(--muted); font-size: .82rem; }
   .mini-player .transport-play { width: 44px; height: 44px; font-size: 1rem; }
-  .mini-player:not([hidden]) ~ .share-status:not(:empty) { bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  .mini-player:not([hidden]) ~ #share-status:not(:empty) { bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 370px) {
   .top-actions .btn-outline { padding-inline: .42rem; }

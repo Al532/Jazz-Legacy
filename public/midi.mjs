@@ -1,11 +1,12 @@
 const storageKey = 'jazz-legacy.midi';
-const directions = {back: -2, forward: 2};
+const actions = ['back', 'forward', 'fine', 'up', 'down'];
+const transposeActions = new Set(['up', 'down']);
 const get = id => document.getElementById(id);
 
 function readBindings() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    return Object.fromEntries(Object.keys(directions).flatMap(action => {
+    return Object.fromEntries(actions.flatMap(action => {
       const binding = saved?.[action];
       return binding && Number.isInteger(binding.channel) && binding.channel >= 1 && binding.channel <= 16 &&
         Number.isInteger(binding.cc) && binding.cc >= 0 && binding.cc <= 127 ? [[action, binding]] : [];
@@ -15,7 +16,14 @@ function readBindings() {
 
 const sameCC = (first, second) => first?.channel === second.channel && first.cc === second.cc;
 
-export function setupMidi(jumpBy) {
+export function setupMidi({jumpBy, fineTune, transpose}) {
+  const commands = {
+    back: () => jumpBy(-2),
+    forward: () => jumpBy(2),
+    fine: value => fineTune(value < 64 ? Math.round((value - 64) * 50 / 64) : Math.round((value - 64) * 50 / 63)),
+    up: () => transpose(1),
+    down: () => transpose(-1),
+  };
   const dialog = get('settings-dialog');
   const enable = get('midi-enable');
   const status = get('midi-status');
@@ -28,7 +36,7 @@ export function setupMidi(jumpBy) {
   let accessError = '';
 
   function render() {
-    for (const action of Object.keys(directions)) {
+    for (const action of actions) {
       const binding = bindings[action];
       get(`midi-${action}-binding`).textContent = binding ? `CC ${binding.cc} · canal ${binding.channel}` : 'Non assigné';
       const learn = get(`midi-${action}-learn`);
@@ -56,12 +64,17 @@ export function setupMidi(jumpBy) {
     return '';
   }
 
-  function receive({data}) {
+  function receive({data}, pressed) {
     const [statusByte, cc, value] = data;
-    if ((statusByte & 0xf0) !== 0xb0 || !value) return;
+    if (data.length !== 3 || (statusByte & 0xf0) !== 0xb0) return;
     const message = {channel: (statusByte & 0x0f) + 1, cc};
+    const key = statusByte * 128 + cc;
+    const wasPressed = pressed.has(key);
+    if (value) pressed.add(key);
+    else pressed.delete(key);
     if (learning) {
-      for (const action of Object.keys(directions)) {
+      if (learning !== 'fine' && !value) return;
+      for (const action of actions) {
         if (sameCC(bindings[action], message)) delete bindings[action];
       }
       bindings[learning] = message;
@@ -71,8 +84,10 @@ export function setupMidi(jumpBy) {
       if (error) status.textContent = error;
       return;
     }
-    const action = Object.keys(directions).find(direction => sameCC(bindings[direction], message));
-    if (action) jumpBy(directions[action]);
+    const action = actions.find(name => sameCC(bindings[name], message));
+    if (action === 'fine' || (action && value && (!transposeActions.has(action) || !wasPressed))) {
+      commands[action](value);
+    }
   }
 
   function refreshInputs() {
@@ -85,7 +100,8 @@ export function setupMidi(jumpBy) {
     for (const input of connected) {
       if (inputs.has(input)) continue;
       inputs.add(input);
-      input.onmidimessage = receive;
+      const pressed = new Set();
+      input.onmidimessage = event => receive(event, pressed);
     }
     render();
   }
@@ -110,7 +126,7 @@ export function setupMidi(jumpBy) {
   get('settings-button').onclick = () => dialog.showModal();
   dialog.addEventListener('close', () => { learning = undefined; render(); });
   enable.onclick = connect;
-  for (const action of Object.keys(directions)) {
+  for (const action of actions) {
     get(`midi-${action}-learn`).onclick = () => {
       learning = learning === action ? undefined : action;
       if (learning) connect();
