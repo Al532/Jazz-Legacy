@@ -34,7 +34,7 @@ export function embedYouTube(container, id, events) {
     const awaitingStart = wantsPlayback && !started;
     pause();
     if (awaitingStart) prompt();
-    else events.paused();
+    else events.paused({background: true});
   };
   const play = (fromControl = false) => {
     wantsPlayback = true;

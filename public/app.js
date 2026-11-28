@@ -29,6 +29,7 @@ let currentId = null;
 let isPlaying = false;
 let duration = 0;
 let currentTime = 0;
+let returnTime = 0;
 let operation = 0;
 let syncTimer = null;
 let syncBusy = false;
@@ -361,7 +362,26 @@ function updatePlayerUi(){
   $('play').disabled = !item && !library.all().length;
   updateMiniPlayer(item);
 }
-function pause(){ if (youtubePlayer) youtubePlayer.pause(); else audio.pause(); setPlaying(false); }
+function playbackTime() { return youtubePlayer ? youtubePlayer.time() : audio.currentTime; }
+
+function pausePlayback() {
+  if (youtubePlayer) youtubePlayer.pause();
+  else audio.pause();
+  setPlaying(false);
+}
+
+function pause() {
+  if (positionReady && isPlaying) returnTime = playbackTime();
+  pausePlayback();
+}
+
+function returnToLastPosition(resume) {
+  if (!positionReady) return;
+  if (!resume) pausePlayback();
+  seekTo(returnTime, {remember: false});
+  if (resume && !isPlaying) resumePlayback();
+}
+
 function setPlaying(playing) {
   isPlaying = playing;
   updatePlayerUi();
@@ -383,9 +403,9 @@ function autoAdvance(){
   if (advanceGuard || !positionReady) return;
   advanceGuard = true;
   if (!canGoNext()) {
-    pause();
+    pausePlayback();
     trackPitch.reset();
-    seekTo(0);
+    seekTo(0, {remember: false});
   } else next({automatic: true});
 }
 
@@ -411,6 +431,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
   objectUrl = undefined;
   currentId = item.id;
   currentTime = 0;
+  returnTime = 0;
   duration = 0;
   isPlaying = false;
   positionReady = false;
@@ -487,7 +508,10 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
       youtubePlayer = embedYouTube($('youtube-player'), item.importVideoId, {
         ready() { positionReady = true; updatePlayerUi(); },
         playing() { skippedUnavailable = 0; setPlaying(true); notify(''); setupMedia(item); },
-        paused() { setPlaying(false); },
+        paused({background = false} = {}) {
+          if (isPlaying && !background) returnTime = playbackTime();
+          setPlaying(false);
+        },
         ended: autoAdvance,
         prompt({manual}) {
           if (automatic && !manual && skipUnavailable(Infinity)) return;
@@ -560,24 +584,32 @@ function showYouTubeLink(item) {
 function togglePlay() {
   if (!current()) { library.resume(defaultMode); return; }
   if (isPlaying) { pause(); return; }
+  resumePlayback();
+}
+
+function resumePlayback() {
   advanceGuard = false;
   if (youtubePlayer) { youtubePlayer.play(true); return; }
   if (positionReady) {
     const seq = operation;
     audio.play().then(() => {
-      if (seq === operation) { setPlaying(true); notify(''); }
-    }).catch(() => {
-      if (seq === operation) playItem(currentId);
+      if (seq === operation && !audio.paused) { setPlaying(true); notify(''); }
+    }).catch(error => {
+      if (seq !== operation || error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError') notify('Appuie sur Lecture pour lancer l’audio.');
+      else playItem(currentId);
     });
   } else playItem(currentId);
 }
 
-function seekTo(value) {
-  const seconds = Number(value);
-  if (!positionReady || !Number.isFinite(seconds)) return;
+function seekTo(value, {remember = true} = {}) {
+  const time = Number(value);
+  if (!positionReady || !Number.isFinite(time)) return;
+  const seconds = Math.max(0, Math.min(duration || Infinity, time));
   if (youtubePlayer) youtubePlayer.seek(seconds);
   else if (audio.readyState) audio.currentTime = seconds;
   currentTime = seconds;
+  if (remember) returnTime = seconds;
   updatePlayerUi();
 }
 function setupMedia(item){if(!('mediaSession' in navigator))return;
@@ -588,7 +620,7 @@ function setupMedia(item){if(!('mediaSession' in navigator))return;
   }
 }
 audio.addEventListener('ended',autoAdvance);
-audio.addEventListener('pause',()=>setPlaying(false));
+audio.addEventListener('pause', () => { if (!youtubePlayer && audio.paused) setPlaying(false); });
 audio.addEventListener('error',()=>{if (positionReady) playItem(currentId, {skipStored: true});});
 setInterval(()=>{
   if (positionReady && youtubePlayer) { currentTime = youtubePlayer.time(); duration = youtubePlayer.duration(); }
@@ -652,11 +684,14 @@ $('seek').addEventListener('input',e=>seekTo(e.target.value));
 function jumpBy(delta) {
   if (!positionReady) return;
   const time = youtubePlayer ? currentTime : audio.currentTime;
-  seekTo(Math.max(0, Math.min(duration || Infinity, time + delta)));
+  seekTo(time + delta);
 }
 $('back-five').addEventListener('click', () => jumpBy(-5));
 $('forward-five').addEventListener('click', () => jumpBy(5));
 setupMidi({
+  togglePlay,
+  stop: () => returnToLastPosition(false),
+  repeat: () => returnToLastPosition(true),
   jumpBy,
   fineTune: cents => { if (positionReady && !youtubePlayer) trackPitch.fineTune(cents); },
   transpose: semitones => { if (positionReady && !youtubePlayer) trackPitch.transpose(semitones); },

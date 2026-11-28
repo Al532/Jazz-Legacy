@@ -1,6 +1,5 @@
 const storageKey = 'jazz-legacy.midi';
-const actions = ['back', 'forward', 'fine', 'up', 'down', 'speed'];
-const transposeActions = new Set(['up', 'down']);
+const actions = ['play', 'stop', 'repeat', 'back', 'forward', 'fine', 'up', 'down', 'speed'];
 const continuousActions = new Set(['fine', 'speed']);
 const get = id => document.getElementById(id);
 
@@ -11,10 +10,9 @@ function readBindings() {
       const binding = saved?.[action];
       if (!binding || !Number.isInteger(binding.channel) || binding.channel < 1 || binding.channel > 16) return [];
       const validNumber = number => Number.isInteger(number) && number >= 0 && number <= 127;
-      if (transposeActions.has(action) && validNumber(binding.note)) return [[action, {channel: binding.channel, note: binding.note}]];
+      if (!continuousActions.has(action) && validNumber(binding.note)) return [[action, {channel: binding.channel, note: binding.note}]];
       if (!validNumber(binding.cc)) return [];
-      const mode = transposeActions.has(action) && binding.mode === 'any' ? {mode: 'any'} : {};
-      return [[action, {channel: binding.channel, cc: binding.cc, ...mode}]];
+      return [[action, {channel: binding.channel, cc: binding.cc}]];
     }));
   } catch { return {}; }
 }
@@ -23,8 +21,11 @@ function sameBinding(first, second) {
   return first?.channel === second.channel && first.cc === second.cc && first.note === second.note;
 }
 
-export function setupMidi({jumpBy, fineTune, transpose, setSpeed}) {
+export function setupMidi({togglePlay, stop, repeat, jumpBy, fineTune, transpose, setSpeed}) {
   const commands = {
+    play: togglePlay,
+    stop,
+    repeat,
     back: () => jumpBy(-2),
     forward: () => jumpBy(2),
     fine: value => fineTune(value < 64 ? Math.round((value - 64) * 50 / 64) : Math.round((value - 64) * 50 / 63)),
@@ -48,11 +49,6 @@ export function setupMidi({jumpBy, fineTune, transpose, setSpeed}) {
       const binding = bindings[action];
       const label = binding?.note === undefined ? `CC ${binding?.cc}` : `Note MIDI ${binding.note}`;
       get(`midi-${action}-binding`).textContent = binding ? `${label} · canal ${binding.channel}` : 'Non assigné';
-      if (transposeActions.has(action)) {
-        const mode = get(`midi-${action}-mode`);
-        mode.parentElement.hidden = binding?.cc === undefined;
-        mode.value = binding?.mode || 'press';
-      }
       const learn = get(`midi-${action}-learn`);
       learn.disabled = !supported;
       learn.textContent = learning === action ? 'Annuler' : 'MIDI Learn';
@@ -86,14 +82,11 @@ export function setupMidi({jumpBy, fineTune, transpose, setSpeed}) {
     if (type !== 0xb0 && (type !== 0x90 || !value)) return;
     const message = type === 0xb0 ? {channel, cc: number} : {channel, note: number};
     if (learning) {
-      if (message.note !== undefined && !transposeActions.has(learning)) return;
-      if (!value && !continuousActions.has(learning) && !transposeActions.has(learning)) return;
-      const previous = bindings[learning];
+      if (continuousActions.has(learning) ? message.note !== undefined : !value) return;
       for (const action of actions) {
         if (sameBinding(bindings[action], message)) delete bindings[action];
       }
       bindings[learning] = message;
-      if (message.cc !== undefined && previous?.mode === 'any') message.mode = 'any';
       learning = undefined;
       const error = save();
       render();
@@ -101,7 +94,7 @@ export function setupMidi({jumpBy, fineTune, transpose, setSpeed}) {
       return;
     }
     const action = actions.find(name => sameBinding(bindings[name], message));
-    if (action && (continuousActions.has(action) || value || bindings[action].mode === 'any')) commands[action](value);
+    if (action && (continuousActions.has(action) || value)) commands[action](value);
   }
 
   function refreshInputs() {
@@ -139,14 +132,6 @@ export function setupMidi({jumpBy, fineTune, transpose, setSpeed}) {
   get('settings-button').onclick = () => dialog.showModal();
   dialog.addEventListener('close', () => { learning = undefined; render(); });
   enable.onclick = connect;
-  for (const action of transposeActions) {
-    const mode = get(`midi-${action}-mode`);
-    mode.onchange = () => {
-      bindings[action].mode = mode.value;
-      const error = save();
-      if (error) status.textContent = error;
-    };
-  }
   for (const action of actions) {
     get(`midi-${action}-learn`).onclick = () => {
       learning = learning === action ? undefined : action;
