@@ -449,20 +449,24 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
     if (!url) throw new Error('Audio indisponible');
     if (seq !== operation) return;
     playingStoredAudio = !objectUrl && playingStoredAudio;
-    await loadAudio(url);
+    applyTrackVolume(item);
+    await startAudio(url);
     if (seq !== operation) return;
     duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     positionReady = true;
-    applyTrackVolume(item);
-    await audio.play();
-    if (seq !== operation) return;
     skippedUnavailable = 0;
     setPlaying(true);
     notify('');
     setupMedia(item);
   } catch (error) {
     if (seq !== operation) return;
-    if (error.name === 'NotAllowedError' && positionReady) {
+    if (error.name === 'AbortError' && audio.hasAttribute('src')) {
+      notify('');
+      return;
+    }
+    if (error.name === 'NotAllowedError') {
+      positionReady = audio.readyState > 0;
+      duration = Number.isFinite(audio.duration) ? audio.duration : 0;
       notify('Appuie sur Lecture pour lancer l’audio.');
       updatePlayerUi();
       return;
@@ -500,22 +504,27 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
   }
 }
 
-function loadAudio(url) {
+function startAudio(url) {
   return new Promise((resolve, reject) => {
     const cleanup = () => {
-      unloadAudio = undefined;
-      audio.removeEventListener('loadedmetadata', ready);
+      if (unloadAudio === failed) unloadAudio = undefined;
+      audio.removeEventListener('loadedmetadata', clearLoadTimeout);
       audio.removeEventListener('error', failed);
-      clearTimeout(timer);
+      clearLoadTimeout();
     };
-    const ready = () => { cleanup(); resolve(); };
+    const clearLoadTimeout = () => clearTimeout(timer);
+    const started = () => { cleanup(); resolve(); };
     const failed = () => { cleanup(); reject(new Error('Audio indisponible')); };
-    const timer = setTimeout(failed, 13000);
+    const timer = setTimeout(() => {
+      audio.pause();
+      failed();
+    }, 13000);
     unloadAudio = failed;
-    audio.addEventListener('loadedmetadata', ready);
+    audio.addEventListener('loadedmetadata', clearLoadTimeout);
     audio.addEventListener('error', failed);
     audio.src = url;
-    audio.load();
+    // Request playback now so a hidden page does not need another event to start it.
+    audio.play().then(started, error => { cleanup(); reject(error); });
   });
 }
 
@@ -574,7 +583,6 @@ function setupMedia(item){if(!('mediaSession' in navigator))return;
 }
 audio.addEventListener('ended',autoAdvance);
 audio.addEventListener('pause',()=>setPlaying(false));
-audio.addEventListener('play',()=>setPlaying(true));
 audio.addEventListener('error',()=>{if (positionReady) playItem(currentId, {skipStored: true});});
 setInterval(()=>{
   if (positionReady && youtubePlayer) { currentTime = youtubePlayer.time(); duration = youtubePlayer.duration(); }

@@ -1,4 +1,4 @@
-const CACHE = 'jazz-legacy-shell-v38';
+const CACHE = 'jazz-legacy-shell-v39';
 const CATALOGUE = '/catalogue-data.json';
 const FILES = [
   '/', '/styles.css', '/app.js', '/lib.mjs', '/listening.mjs', '/loudness.mjs',
