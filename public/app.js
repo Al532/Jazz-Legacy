@@ -394,6 +394,7 @@ function returnToLastPosition(resume) {
 function setPlaying(playing) {
   isPlaying = playing;
   updatePlayerUi();
+  updateMediaSession();
 }
 function next({automatic = false} = {}) {
   if (!canGoNext()) return;
@@ -493,7 +494,6 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
     skippedUnavailable = 0;
     setPlaying(true);
     notify('');
-    setupMedia(item);
   } catch (error) {
     if (seq !== operation) return;
     if (error.name === 'AbortError' && audio.hasAttribute('src')) {
@@ -504,7 +504,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
       positionReady = audio.readyState > 0;
       duration = Number.isFinite(audio.duration) ? audio.duration : 0;
       notify('Appuie sur Lecture pour lancer l’audio.');
-      updatePlayerUi();
+      setPlaying(false);
       return;
     }
     if (playingStoredAudio && navigator.onLine) return playItem(item.id, {skipStored: true, advanceOnError, automatic});
@@ -516,7 +516,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
       notify('Chargement du lecteur YouTube…');
       youtubePlayer = embedYouTube($('youtube-player'), item.importVideoId, {
         ready() { positionReady = true; updatePlayerUi(); },
-        playing() { skippedUnavailable = 0; setPlaying(true); notify(''); setupMedia(item); },
+        playing() { skippedUnavailable = 0; setPlaying(true); notify(''); },
         paused({background = false} = {}) {
           if (isPlaying && !background) returnTime = playbackTime();
           setPlaying(false);
@@ -621,16 +621,32 @@ function seekTo(value, {remember = true} = {}) {
   if (remember) returnTime = seconds;
   updatePlayerUi();
 }
-function setupMedia(item){if(!('mediaSession' in navigator))return;
+function updateMediaSession() {
+  const session = navigator.mediaSession;
+  if (!session) return;
+  const item = positionReady ? current() : null;
+  if (!item) {
+    session.metadata = null;
+    session.playbackState = 'none';
+    return;
+  }
   const useCover = coverSelection.startsWith('https://i.ytimg.com/') || coverSelection === item.coverUrl;
   const artwork = useCover ? coverSelection : '/icon.png';
-  navigator.mediaSession.metadata=new MediaMetadata({title:item.title,artist:item.artist || 'Jazz Legacy',artwork:[{src:artwork}]});
-  for(const [action,handler] of Object.entries({play:togglePlay,pause:pause,nexttrack:next,previoustrack:prev,seekto:e=>seekTo(e.seekTime)})){
-    try{navigator.mediaSession.setActionHandler(action,handler);}catch{}
+  session.metadata = new MediaMetadata({title: item.title, artist: item.artist || 'Jazz Legacy', artwork: [{src: artwork}]});
+  session.playbackState = isPlaying ? 'playing' : 'paused';
+  const actions = {
+    play: () => { if (!isPlaying) togglePlay(); },
+    pause,
+    nexttrack: next,
+    previoustrack: prev,
+    seekto: event => seekTo(event.seekTime),
+  };
+  for (const [action, handler] of Object.entries(actions)) {
+    try { session.setActionHandler(action, handler); } catch {}
   }
 }
 audio.addEventListener('ended',autoAdvance);
-audio.addEventListener('pause', () => { if (!youtubePlayer && audio.paused) setPlaying(false); });
+audio.addEventListener('pause', () => { if (!youtubePlayer && audio.paused && isPlaying) setPlaying(false); });
 audio.addEventListener('error',()=>{if (positionReady) playItem(currentId, {skipStored: true});});
 setInterval(()=>{
   if (positionReady && youtubePlayer) { currentTime = youtubePlayer.time(); duration = youtubePlayer.duration(); }
