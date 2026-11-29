@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {addPlaylistVersion, buildLibrary, groupByStandard, keepImportsInPlaylists, playable, playlistRecordings,
-  removePlaylistRecording, shuffle, shuffleStandards, suggestStandard} from '../public/listening.mjs';
+  recordingMediaIds, removePlaylistRecording, shuffle, shuffleStandards, suggestStandard} from '../public/listening.mjs';
 import {videoIdFromText} from '../public/lib.mjs';
 
 test('le catalogue, les ajouts existants alimentent le lecteur intégral', async () => {
@@ -21,6 +21,25 @@ test('le catalogue, les ajouts existants alimentent le lecteur intégral', async
   assert.equal(versions.at(-1).id, 'custom-id');
   assert.deepEqual(playlistRecordings(groups, ['standard:standard-de-test', 'version:' + cannonball.id]), versions);
   assert.deepEqual(playlistRecordings(groups, ['version:' + cannonball.id]), [cannonball]);
+});
+
+test('un MP3 du catalogue reste associé aux favoris et aux ajouts antérieurs', () => {
+  const catalogue = [{id: 'blue', versions: [{
+    id: 'abcdefghijl', legacyId: 'blue:abcdefghijx',
+    audioUrl: '/api/audio/abcdefghijk', mediaAliases: ['abcdefghijk', 'abcdefghijl', 'abcdefghijx'],
+  }]}];
+  const shared = [{id: 'public', mediaId: 'abcdefghijk', usualKey: 'Do majeur'}];
+  const imported = [{id: 'youtube:abcdefghijx', videoId: 'abcdefghijx'}];
+  const groups = buildLibrary(catalogue, imported);
+  const [track] = playable(groups[0]);
+  assert.equal(groups.length, 1);
+  assert.equal(playable(groups[0]).length, 1);
+  assert.equal(track.videoId, null);
+  assert.equal(track.id, 'blue:abcdefghijl');
+  assert.equal(track.youtubeImportId, imported[0].id);
+  assert.deepEqual(playlistRecordings(groups, ['version:blue:abcdefghijx']), [track]);
+  assert.ok(recordingMediaIds(track).includes('abcdefghijk'));
+  assert.equal(buildLibrary(catalogue, shared)[0].recordings[0].usualKey, 'Do majeur');
 });
 
 test('un lien privé rejoint le bon standard et reste dans une playlist après suppression de sa destination', () => {

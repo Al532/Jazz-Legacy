@@ -5,21 +5,25 @@ function recordingYear({year}) {
   return Number.isInteger(value) && value > 0 ? value : Number.MAX_SAFE_INTEGER;
 }
 
+export function recordingMediaIds(version) {
+  return [version.videoId || version.youtube, version.previousYoutube, version.duplicateYoutube,
+    ...(version.mediaAliases || [])].filter(Boolean);
+}
+
 export function buildLibrary(catalogue, items) {
-  const personal = new Map(visibleItems(items).map(item => [item.videoId, item]));
+  const personal = new Map(visibleItems(items).map(item => [item.videoId || item.mediaId, item]));
   const linked = new Set();
   const groups = catalogue.map(standard => {
     const recordings = (standard.versions || []).map((version, index) => {
       const videoId = version.youtube || null;
       const audioUrl = version.audioUrl || null;
-      if (videoId) linked.add(videoId);
-      if (version.previousYoutube) linked.add(version.previousYoutube);
-      if (version.duplicateYoutube) linked.add(version.duplicateYoutube);
-      const saved = personal.get(videoId) || personal.get(version.previousYoutube) || personal.get(version.duplicateYoutube);
+      const mediaIds = recordingMediaIds(version);
+      mediaIds.forEach(id => linked.add(id));
+      const saved = mediaIds.map(id => personal.get(id)).find(Boolean);
       const recordingId = version.previousYoutube || videoId || version.id || index;
       return {
         ...version, id: `${standard.id}:${recordingId}`,
-        legacyId: version.duplicateYoutube ? `${standard.id}:${version.duplicateYoutube}` : undefined,
+        legacyId: version.legacyId || (version.duplicateYoutube ? `${standard.id}:${version.duplicateYoutube}` : undefined),
         standardId: standard.id, title: standard.title, lyrics: version.lyrics || standard.lyrics, usualKey: standard.usualKey || saved?.usualKey,
         key: version.key || saved?.versionKey,
         videoId, audioUrl, savedId: saved?.id,
@@ -36,7 +40,7 @@ export function buildLibrary(catalogue, items) {
   const legacyVideos = new Map(visible.filter(item => importedVideos.get(item.videoId) !== item)
     .map(item => [item.videoId, item.id]));
   for (const item of visible) {
-    if (linked.has(item.videoId)) continue;
+    if (linked.has(item.videoId || item.mediaId)) continue;
     const imported = importedVideos.get(item.videoId);
     if (imported && imported !== item) continue;
     const key = item.title.toLocaleLowerCase('fr').trim();

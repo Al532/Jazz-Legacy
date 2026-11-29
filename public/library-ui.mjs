@@ -1,5 +1,5 @@
 import {addPlaylistVersion, buildLibrary, keepImportsInPlaylists, playable, playlistRecordings,
-  playlistVersionRefs, removePlaylistRecording} from './listening.mjs';
+  playlistVersionRefs, recordingMediaIds, removePlaylistRecording} from './listening.mjs';
 
 const catalogueStorage = 'heads.catalogue.personal.v1';
 const playlistsStorage = 'heads.playlists.v1';
@@ -346,7 +346,7 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
       for (const entry of candidates) {
         if (entry.deleted || !/^[\w-]{11}$/.test(entry.videoId) || !entry.title ||
             [...publicRecordings.values()].some(version =>
-              [version.videoId, version.previousYoutube, version.duplicateYoutube].includes(entry.videoId))) continue;
+              recordingMediaIds(version).includes(entry.videoId))) continue;
         const id = `youtube:${entry.videoId}`;
         if (!state.imports.some(item => item.id === id)) {
           state.imports.push({id, videoId: entry.videoId, title: entry.title, artist: entry.artist,
@@ -398,7 +398,7 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
       playlistTrack = item;
       showMembership();
     },
-    byVideo: id => all().find(version => [version.videoId, version.previousYoutube, version.duplicateYoutube, version.importVideoId].includes(id)),
+    byVideo: id => all().find(version => recordingMediaIds(version).includes(id) || version.importVideoId === id),
     isFavorite: id => Boolean(isFavoriteTrack(lookup(id))),
     toggleFavorite(id) {
       const track = lookup(id);
