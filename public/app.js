@@ -248,6 +248,15 @@ function updateCover(item) {
     }
     return;
   }
+  if (item?.coverUrl && /^\/api\/cover\/local-[0-9a-f]{32}$/.test(item.coverUrl)) {
+    if (coverSelection !== item.coverUrl) {
+      coverSelection = item.coverUrl;
+      coverIds = [];
+      cover.hidden = true;
+      cover.src = item.coverUrl;
+    }
+    return;
+  }
   const ids = [...new Set([item?.videoId, item?.previousYoutube, item?.duplicateYoutube])]
     .filter(id => /^[A-Za-z0-9_-]{11}$/.test(id || ''));
   const selection = ids.join(',');
@@ -613,7 +622,8 @@ function seekTo(value, {remember = true} = {}) {
   updatePlayerUi();
 }
 function setupMedia(item){if(!('mediaSession' in navigator))return;
-  const artwork = coverSelection.startsWith('https://i.ytimg.com/') ? coverSelection : '/icon.png';
+  const useCover = coverSelection.startsWith('https://i.ytimg.com/') || coverSelection === item.coverUrl;
+  const artwork = useCover ? coverSelection : '/icon.png';
   navigator.mediaSession.metadata=new MediaMetadata({title:item.title,artist:item.artist || 'Jazz Legacy',artwork:[{src:artwork}]});
   for(const [action,handler] of Object.entries({play:togglePlay,pause:pause,nexttrack:next,previoustrack:prev,seekto:e=>seekTo(e.seekTime)})){
     try{navigator.mediaSession.setActionHandler(action,handler);}catch{}

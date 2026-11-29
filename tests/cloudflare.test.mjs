@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../dist/server/index.js';
 import pages from '../pages/public/_worker.js';
+import {buildLibrary, playable} from '../public/listening.mjs';
 import {parseLoudness, volumeForTrack} from '../public/loudness.mjs';
 
 const id = 'TestVideo01';
@@ -96,4 +97,32 @@ test('Pages relays the original request and Workers redirects old links to the n
   assert.equal(result.status, 206);
   assert.equal(await result.text(), 'audio');
   assert.equal((await worker.fetch(new Request(neutralOrigin + query), env)).status, 200);
+});
+
+test('a published local recording plays with its own cover and gain without a YouTube ID', async () => {
+  const mediaId = 'local-' + 'd'.repeat(32);
+  const version = {
+    id: mediaId, artist: 'Local artist',
+    audioUrl: '/api/audio/' + mediaId, coverUrl: '/api/cover/' + mediaId,
+  };
+  const imageKey = 'jazz-legacy/media/' + 'e'.repeat(64) + '.jpg';
+  const release = {
+    catalogue: {standards: [{id: 'song', title: 'Song', versions: [version]}]},
+    audio: {[mediaId]: key},
+    covers: {[mediaId]: imageKey},
+    loudness: {recordings: {['song:' + mediaId]: {mediaId, track: {gainDB: -6}}}},
+  };
+  const MEDIA = {get: async name => {
+    if (name.endsWith('current.json')) return {json: async () => ({release: first})};
+    if (name.endsWith(first + '.json')) return {json: async () => release};
+    return {[key]: {body: 'audio'}, [imageKey]: {body: 'cover'}}[name];
+  }};
+  const get = path => worker.fetch(new Request('https://jazz.test' + path), {DEPLOYMENT: 'cloudflare', MEDIA});
+  const catalogue = await (await get('/catalogue-data.json')).json();
+  const [track] = playable(buildLibrary(catalogue.standards, [])[0]);
+  assert.equal(track.videoId, null);
+  assert.equal(await (await get(track.audioUrl)).text(), 'audio');
+  assert.equal(await (await get(track.coverUrl)).text(), 'cover');
+  const {data} = await (await get('/api/loudness?playback=1')).json();
+  assert.equal(volumeForTrack(track, parseLoudness(data)), 10 ** (-9 / 20));
 });

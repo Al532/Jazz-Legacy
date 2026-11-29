@@ -1,5 +1,6 @@
 const cataloguePrefix = 'jazz-legacy/';
 const releaseId = /^[0-9a-f]{64}$/;
+const catalogueMediaId = /^(?:[A-Za-z0-9_-]{11}|local-[0-9a-f]{32})$/;
 const catalogueKey = id => `${cataloguePrefix}releases/${id}.json`;
 
 async function activeCatalogue(bucket) {
@@ -68,17 +69,17 @@ async function cloudMedia(request, env, path) {
   if (path === '/api/audio/status') return json({enabled: true, connected: true});
   if (isPlaybackLoudness) {
     const tracks = Object.entries(data.loudness?.recordings ?? {}).flatMap(([id, recording]) => {
-      const youtubeId = recording?.youtubeId;
+      const mediaId = recording?.youtubeId || recording?.mediaId;
       const gainDb = recording?.track?.gainDB;
-      return audioId.test(youtubeId) && Object.hasOwn(data.audio, youtubeId) && Number.isFinite(gainDb)
-        ? [{id, youtubeId, gainDb}] : [];
+      return catalogueMediaId.test(mediaId) && Object.hasOwn(data.audio, mediaId) && Number.isFinite(gainDb)
+        ? [{id, ...(recording.youtubeId ? {youtubeId: mediaId} : {mediaId}), gainDb}] : [];
     });
     return json(tracks.length ? {state: 'available', data: {tracks}} : {state: 'missing'});
   }
   if (path === '/api/loudness/status') return json({state: data.loudness ? 'available' : 'missing'});
   if (path === '/api/loudness') return json(data.loudness ? {state: 'available', data: data.loudness} : {state: 'missing'});
   const id = path.slice((isCover ? '/api/cover/' : '/api/audio/').length);
-  if (!audioId.test(id)) return json({}, 404);
+  if (!catalogueMediaId.test(id)) return json({}, 404);
   const key = (isCover ? data.covers : data.audio)[id];
   const legacyKey = isCover ? /^jaquettes\/(images|miniatures-youtube)\/[\w.-]+\.(avif|jpe?g|png|webp)$/i : /^[^/\\]+\[[\w-]{11}\]\.mp3$/i;
   const extension = typeof key === 'string' ? key.split('.').at(-1).toLowerCase() : '';

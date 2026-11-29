@@ -40,7 +40,7 @@ export function parseLoudness(data) {
   for (const [key, record] of entries) {
     const db = analysed ? numeric(record?.track?.gainDB) : correction(record);
     if (!Number.isFinite(db)) continue;
-    const keys = [...new Set([key, record?.id, record?.videoId, record?.youtube, record?.youtubeId, record?.youtube_id,
+    const keys = [...new Set([key, record?.id, record?.videoId, record?.youtube, record?.youtubeId, record?.youtube_id, record?.mediaId,
       record?.filename, record?.file, record?.path, record?.audioUrl].flatMap(recordingKeys))];
     if (keys.length) records.push({keys, db});
   }
