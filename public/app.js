@@ -15,7 +15,11 @@ const audio = $('audio');
 const trackPitch = setupTrackPitch(audio, $('pitch-status'), $('settings-dialog'), $('midi-track-feedback'));
 const cover = $('player-cover');
 let coverIds = [];
-cover.addEventListener('load', () => { cover.hidden = false; });
+cover.addEventListener('load', () => {
+  if (cover.currentSrc !== cover.src || !cover.naturalWidth) return;
+  cover.hidden = false;
+  if (positionReady) updateMediaSession();
+});
 cover.addEventListener('error', () => {
   cover.hidden = true;
   const next = coverIds.shift();
@@ -630,9 +634,10 @@ function updateMediaSession() {
     session.playbackState = 'none';
     return;
   }
-  const useCover = coverSelection.startsWith('https://i.ytimg.com/') || coverSelection === item.coverUrl;
-  const artwork = useCover ? coverSelection : '/icon.png';
-  session.metadata = new MediaMetadata({title: item.title, artist: item.artist || 'Jazz Legacy', artwork: [{src: artwork}]});
+  const artwork = cover.hidden
+    ? {src: '/icon.png', sizes: '512x512', type: 'image/png'}
+    : {src: cover.currentSrc, sizes: `${cover.naturalWidth}x${cover.naturalHeight}`};
+  session.metadata = new MediaMetadata({title: item.title, artist: item.artist || 'Jazz Legacy', artwork: [artwork]});
   session.playbackState = isPlaying ? 'playing' : 'paused';
   const actions = {
     play: () => { if (!isPlaying) togglePlay(); },
