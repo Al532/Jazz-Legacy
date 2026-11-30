@@ -26,6 +26,7 @@ cover.addEventListener('error', () => {
   if (next) cover.src = '/api/cover/' + next;
 });
 let coverSelection = '';
+let mediaMetadataKey;
 let items = loadLocal();
 let sharedItems = [];
 
@@ -398,7 +399,7 @@ function returnToLastPosition(resume) {
 function setPlaying(playing) {
   isPlaying = playing;
   updatePlayerUi();
-  updateMediaSession();
+  updateMediaSession({refreshMetadata: playing});
 }
 function next({automatic = false} = {}) {
   if (!canGoNext()) return;
@@ -455,6 +456,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
   $('youtube-fallback').hidden = true;
   notify('Chargement de l’audio…');
   updatePlayerUi();
+  updateMediaSession({loading: true});
 
   let storedAudioStatus = skipStored ? 'readFailed' : undefined;
   try {
@@ -496,7 +498,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
     duration = Number.isFinite(audio.duration) ? audio.duration : 0;
     positionReady = true;
     skippedUnavailable = 0;
-    setPlaying(true);
+    setPlaying(!audio.paused);
     notify('');
   } catch (error) {
     if (seq !== operation) return;
@@ -519,7 +521,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
       showYouTubeLink(item);
       notify('Chargement du lecteur YouTube…');
       youtubePlayer = embedYouTube($('youtube-player'), item.importVideoId, {
-        ready() { positionReady = true; updatePlayerUi(); },
+        ready() { positionReady = true; updatePlayerUi(); updateMediaSession(); },
         playing() { skippedUnavailable = 0; setPlaying(true); notify(''); },
         paused({background = false} = {}) {
           if (isPlaying && !background) returnTime = playbackTime();
@@ -624,35 +626,68 @@ function seekTo(value, {remember = true} = {}) {
   currentTime = seconds;
   if (remember) returnTime = seconds;
   updatePlayerUi();
+  updateMediaPosition(seconds);
 }
-function updateMediaSession() {
+
+function updateMediaPosition(position = playbackTime()) {
   const session = navigator.mediaSession;
-  if (!session) return;
-  const item = positionReady ? current() : null;
-  if (!item) {
-    session.metadata = null;
-    session.playbackState = 'none';
+  if (!session?.setPositionState) return;
+  const length = youtubePlayer ? youtubePlayer.duration() : audio.duration;
+  if (!positionReady || !Number.isFinite(length) || length <= 0 || !Number.isFinite(position)) {
+    session.setPositionState();
     return;
   }
-  const artwork = cover.hidden
-    ? {src: '/icon.png', sizes: '512x512', type: 'image/png'}
-    : {src: cover.currentSrc, sizes: `${cover.naturalWidth}x${cover.naturalHeight}`};
-  session.metadata = new MediaMetadata({title: item.title, artist: item.artist || 'Jazz Legacy', artwork: [artwork]});
-  session.playbackState = isPlaying ? 'playing' : 'paused';
+  session.setPositionState({
+    duration: length,
+    position: Math.max(0, Math.min(length, position)),
+    playbackRate: youtubePlayer ? 1 : audio.playbackRate,
+  });
+}
+
+function updateMediaSession({loading = false, refreshMetadata = false} = {}) {
+  const session = navigator.mediaSession;
+  if (!session) return;
+  const item = positionReady || loading ? current() : null;
+  if (item && typeof MediaMetadata === 'function') {
+    const artwork = cover.hidden
+      ? {src: new URL('/icon.png', location.href).href, sizes: '512x512', type: 'image/png'}
+      : {src: cover.currentSrc, sizes: `${cover.naturalWidth}x${cover.naturalHeight}`};
+    const key = JSON.stringify([item.id, item.title, item.artist, artwork]);
+    if (refreshMetadata || key !== mediaMetadataKey) {
+      session.metadata = new MediaMetadata({title: item.title, artist: item.artist || 'Jazz Legacy', artwork: [artwork]});
+      mediaMetadataKey = key;
+    }
+  } else if (mediaMetadataKey !== undefined) {
+    session.metadata = null;
+    mediaMetadataKey = undefined;
+  }
+  session.playbackState = !item || loading ? 'none' : isPlaying ? 'playing' : 'paused';
+  updateMediaPosition();
+}
+
+if (navigator.mediaSession) {
   const actions = {
-    play: () => { if (!isPlaying) togglePlay(); },
+    play: () => {
+      if (!current()) library.resume(defaultMode);
+      else if (youtubePlayer ? !isPlaying : audio.paused) resumePlayback();
+    },
     pause,
-    nexttrack: next,
+    nexttrack: skipToNext,
     previoustrack: prev,
     seekto: event => seekTo(event.seekTime),
+    seekbackward: event => jumpBy(-(event.seekOffset ?? 10)),
+    seekforward: event => jumpBy(event.seekOffset ?? 10),
   };
   for (const [action, handler] of Object.entries(actions)) {
-    try { session.setActionHandler(action, handler); } catch {}
+    try { navigator.mediaSession.setActionHandler(action, handler); } catch {}
   }
 }
 audio.addEventListener('ended',autoAdvance);
 audio.addEventListener('pause', () => { if (!youtubePlayer && audio.paused && isPlaying) setPlaying(false); });
 audio.addEventListener('error',()=>{if (positionReady) playItem(currentId, {skipStored: true});});
+for (const event of ['durationchange', 'seeked', 'ratechange']) {
+  audio.addEventListener(event, () => { if (positionReady && !youtubePlayer) updateMediaPosition(); });
+}
 setInterval(()=>{
   if (positionReady && youtubePlayer) { currentTime = youtubePlayer.time(); duration = youtubePlayer.duration(); }
   else if(positionReady && audio.readyState>0){currentTime=audio.currentTime;duration=Number.isFinite(audio.duration)?audio.duration:duration;}
@@ -714,8 +749,7 @@ new IntersectionObserver(([entry]) => {
 $('seek').addEventListener('input',e=>seekTo(e.target.value));
 function jumpBy(delta) {
   if (!positionReady) return;
-  const time = youtubePlayer ? currentTime : audio.currentTime;
-  seekTo(time + delta);
+  seekTo(playbackTime() + delta);
 }
 $('back-five').addEventListener('click', () => jumpBy(-5));
 $('forward-five').addEventListener('click', () => jumpBy(5));
@@ -746,9 +780,16 @@ window.addEventListener('jazz-session-changed', () => {
   loadSharedLoudness();
 });
 window.addEventListener('offline', render);
+function refreshActiveMediaSession() {
+  if (positionReady) updateMediaSession({refreshMetadata: true});
+}
+window.addEventListener('pageshow', refreshActiveMediaSession);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) youtubePlayer?.background();
-  else syncNow();
+  else {
+    refreshActiveMediaSession();
+    syncNow();
+  }
 });
 // Android peut transmettre le lien dans le champ « text ».
 const query=new URLSearchParams(location.search);
