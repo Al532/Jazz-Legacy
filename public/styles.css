@@ -107,6 +107,7 @@ input[type=search], select, .dialog input, .import-panel input { width: 100%; pa
 .standard-choice { flex: 1; min-width: 0; min-height: 44px; text-align: left; overflow-wrap: anywhere; padding: .42rem .5rem; border: 0; border-radius: .35rem; background: transparent; color: var(--accent); }
 .standard-choice:hover, .standard-choice[aria-current="true"] { background: var(--inset); }
 .standard-choice[aria-current="true"] { color: var(--text); }
+.artist-version-credit { display: block; color: var(--muted); font-size: .85em; }
 .current-version-label { color: var(--muted); font-size: .8em; margin-left: .6rem; }
 .standard-unavailable, .empty { color: var(--muted); }
 .share-status:not(:empty) { position: fixed; z-index: 2; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: .55rem .85rem; border: 1px solid var(--line); border-radius: .55rem; background: var(--inset); color: var(--text); }

@@ -12,6 +12,7 @@
     <div class="brand"><img class="logomark" src="/icon.png" alt="" width="38" height="38"><h1>Jazz Legacy</h1></div>
     <nav class="library-nav" aria-label="Bibliothèque">
       <button class="nav-button" type="button" data-library="standards" aria-controls="collection" aria-pressed="true">Standards</button>
+      <button class="nav-button" type="button" data-library="artists" aria-controls="collection" aria-pressed="false">Artistes</button>
       <button class="nav-button" type="button" data-library="favorites" aria-controls="collection" aria-pressed="false">Favoris</button>
       <button class="nav-button" type="button" data-library="playlists" aria-controls="playlists" aria-pressed="false">Playlists</button>
       <button class="nav-button" type="button" data-library="import" aria-controls="import-panel" aria-pressed="false">Importer</button>
@@ -54,10 +55,6 @@
         </div>
         <button id="next" class="btn-outline next-track" type="button"><span id="next-label">Enregistrement suivant</span><span aria-hidden="true">→</span></button>
         <div id="youtube-player" class="youtube-player" hidden></div>
-        <details id="lyrics-details" class="player-disclosure" hidden>
-          <summary>Paroles</summary>
-          <div id="current-lyrics" class="lyrics-text"></div>
-        </details>
         <details id="player-versions" class="player-disclosure" hidden>
           <summary>Versions du standard</summary>
           <ul id="version-options" class="standard-choices"></ul>
@@ -65,6 +62,10 @@
         <details class="player-disclosure" id="personnel-details" hidden>
           <summary>Musiciens</summary>
           <ul id="current-personnel" class="personnel"></ul>
+        </details>
+        <details id="lyrics-details" class="player-disclosure" hidden>
+          <summary>Paroles</summary>
+          <div id="current-lyrics" class="lyrics-text"></div>
         </details>
       </div>
       <button id="listen-all" class="btn-primary radio-start" type="button" disabled><span aria-hidden="true">▶</span> <span id="radio-start-label">Lancer l’écoute</span></button>

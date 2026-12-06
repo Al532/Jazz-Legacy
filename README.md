@@ -29,7 +29,7 @@ Le fichier facultatif `catalogue-local/paroles.json` associe des identifiants du
 }
 ```
 
-`catalogue.bat verifier` valide les clés et les textes. Le fichier est conservé à côté du catalogue maître. Lors d’une publication, ses textes sont intégrés au catalogue public de l’édition. Le lecteur privilégie le texte de la prise, puis celui du standard. Il masque la section « Paroles » pour les prises explicitement instrumentales et celles sans texte.
+`catalogue.bat verifier` valide les clés et les textes. Le fichier est conservé à côté du catalogue maître. Lors d’une publication, ses textes sont intégrés au catalogue public de l’édition. Le lecteur affiche pour chaque prise, y compris instrumentale, son propre texte s’il existe, puis celui du standard, puis l’extrait d’une autre prise du même standard. Parmi ces extraits, celui d’une version originale passe en premier.
 
 ## Changement d’adresse
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {addPlaylistVersion, buildLibrary, groupByStandard, keepImportsInPlaylists, playable, playlistRecordings,
+import {addPlaylistVersion, buildLibrary, byTitle, catalogueArtists, groupByStandard, keepImportsInPlaylists, playable, playlistRecordings,
   recordingMediaIds, removePlaylistRecording, shuffle, shuffleStandards, suggestStandard} from '../public/listening.mjs';
 import {videoIdFromText} from '../public/lib.mjs';
 
@@ -77,6 +77,43 @@ test('les versions sont triées par année dans chaque standard sans changer leu
   assert.deepEqual(groups[0].recordings.map(version => version.id), [
     'personal', 'first:2', 'first:0', 'first:3', 'first:1',
   ]);
+});
+
+test('les titres sont classés alphabétiquement avec leurs accents et leur ponctuation', () => {
+  const titles = ['Zing', 'Écho', '’Round Midnight', 'Blue in Green', 'Alone Together'];
+  assert.deepEqual(titles.map(title => ({title})).sort(byTitle).map(({title}) => title),
+    ['Alone Together', 'Blue in Green', 'Écho', '’Round Midnight', 'Zing']);
+});
+
+test('la vue artistes compte chaque version une fois et rapproche les crédits principaux et secondaires', () => {
+  const groups = buildLibrary([
+    {id: 'waltz', title: 'Waltz for Debby', versions: [{artist: 'Bill Evans Trio', musicians: [{name: 'Bill Evans'}]}]},
+    {id: 'blue', title: 'Blue in Green', versions: [{artist: 'Miles Davis', musicians: [{name: 'Bill Evans'}]}]},
+    {id: 'my-foolish-heart', title: 'My Foolish Heart', versions: [{artist: 'Bill Evans'}]},
+    {id: 'night', title: 'Night and Day', versions: [{artist: 'Stan Getz with Bill Evans', musicians: ['Bill Evans']}]},
+    {id: 'minor', title: 'Minor Swing', versions: [{artist: 'Stéphane Grappelli'}, {artist: 'Stephane Grappelli'}]},
+  ], []);
+  const [evans, grappelli, ...others] = catalogueArtists(groups, 2);
+  assert.equal(evans.name, 'Bill Evans');
+  assert.deepEqual(evans.credits.map(({version, principal}) => [version.id, principal]), [
+    ['blue:0', false], ['my-foolish-heart:0', true], ['night:0', false], ['waltz:0', true],
+  ]);
+  assert.equal(grappelli.name, 'Stéphane Grappelli');
+  assert.equal(grappelli.credits.length, 2);
+  assert.deepEqual(others, []);
+});
+
+test('les paroles accompagnent les prises instrumentales et privilégient le texte de chaque prise', () => {
+  const [leaves, blue, solo] = buildLibrary([
+    {id: 'leaves', versions: [{lyrics: ' Texte adapté '}, {instrumental: true},
+      {category: 'original', lyrics: 'Texte original'}]},
+    {id: 'blue', lyrics: 'Texte du standard', versions: [{category: 'original', lyrics: 'Autre texte'}, {vocal: false}]},
+    {id: 'solo', versions: [{instrumental: true}]},
+  ], [{id: 'import', title: 'Autumn Leaves', standardId: 'leaves', videoId: 'abcdefghijk'}]);
+  assert.deepEqual(leaves.recordings.map(version => version.lyrics),
+    ['Texte adapté', 'Texte original', 'Texte original', 'Texte original']);
+  assert.deepEqual(blue.recordings.map(version => version.lyrics), ['Autre texte', 'Texte du standard']);
+  assert.equal(solo.recordings[0].lyrics, undefined);
 });
 
 test('retirer une piste masque seulement cette version même si le standard entier est ajouté', () => {

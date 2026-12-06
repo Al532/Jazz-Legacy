@@ -1,9 +1,11 @@
-import {addPlaylistVersion, buildLibrary, keepImportsInPlaylists, playable, playlistRecordings,
+import {addPlaylistVersion, buildLibrary, byTitle, catalogueArtists, keepImportsInPlaylists, playable, playlistRecordings,
   playlistVersionRefs, recordingMediaIds, removePlaylistRecording} from './listening.mjs';
 
 const catalogueStorage = 'heads.catalogue.personal.v1';
 const playlistsStorage = 'heads.playlists.v1';
 const importsStorage = 'jazz-legacy.youtube-imports';
+const minimumArtistVersions = 10;
+const viewTitles = {standards: 'Standards', artists: 'Artistes', favorites: 'Favoris'};
 const get = id => document.getElementById(id);
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -44,6 +46,7 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
   keepImportsInPlaylists(playlists, imports);
   let guest = true;
   let groups = [];
+  let artists = [];
   let publicStandards = new Map();
   let publicRecordings = new Map();
   let playlistId = '';
@@ -52,6 +55,7 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
   const search = get('search');
   let playlistTrack;
   let openGroupId;
+  let openArtistKey;
   let playingGroupId;
   let view = 'standards';
   const selected = () => playlists.find(playlist => playlist.id === playlistId);
@@ -93,7 +97,9 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
     groups = buildLibrary(catalogue, [...items(), ...imports]);
     publicStandards = new Map();
     publicRecordings = new Map();
-    for (const group of buildLibrary(base, publicItems())) {
+    const publicGroups = buildLibrary(base, publicItems());
+    artists = catalogueArtists(publicGroups, minimumArtistVersions);
+    for (const group of publicGroups) {
       const versions = playable(group);
       if (!versions.length) continue;
       publicStandards.set(group.id, versions);
@@ -188,8 +194,66 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
     }
   }
 
+  function versionChoice(version, label, subtitle) {
+    const row = element('li');
+    const available = canListen(version);
+    const button = action(label, () => resume({type: 'recording', id: version.id}), !available);
+    button.className = 'standard-choice';
+    const description = [subtitle, !available && 'Audio indisponible'].filter(Boolean).join(' · ');
+    if (description) button.append(element('span', description, 'artist-version-credit'));
+    if (available && !subtitle) button.setAttribute('aria-label', 'Écouter ' + label);
+    row.append(button);
+    if (publicRecordings.has(version.id)) {
+      const credit = [version.artist || 'Artiste inconnu', version.year].filter(Boolean).join(' – ');
+      row.append(shareAction('Partager ' + version.title + ' – ' + credit, 'version-share',
+        () => shareLink('version', version.id, version.title + ' – ' + credit)));
+    }
+    return row;
+  }
+
+  function renderArtists(query) {
+    const rows = document.createDocumentFragment();
+    let count = 0;
+    for (const {key, name, credits} of artists) {
+      const visible = !query || normalize(name).includes(query) ? credits : credits.filter(({version}) =>
+        normalize([version.title, version.recordingTitle].join(' ')).includes(query));
+      if (!visible.length) continue;
+      count++;
+      const row = element('article', '', 'standard-row');
+      const details = element('details');
+      details.name = 'jazz-artist';
+      details.open = openArtistKey === key;
+      details.addEventListener('toggle', () => {
+        if (!details.isConnected) return;
+        if (details.open) openArtistKey = key;
+        else if (openArtistKey === key) openArtistKey = undefined;
+      });
+      const summary = element('summary');
+      const heading = element('span', name, 'standard-heading');
+      const total = visible.length;
+      heading.append(element('span', `${total} ${total === 1 ? 'version' : 'versions'}`, 'current-version-label'));
+      summary.append(heading);
+      const choices = element('ul', '', 'standard-choices');
+      for (const {version, principal} of visible) {
+        const label = [version.title, version.year].filter(Boolean).join(' – ');
+        const subtitle = [principal ? 'Crédit principal' : 'Collaborateur', version.artist].filter(Boolean).join(' · ');
+        choices.append(versionChoice(version, label, subtitle));
+      }
+      details.append(summary, choices);
+      row.append(details);
+      rows.append(row);
+    }
+    get('count').textContent = String(count);
+    const empty = query ? 'Aucun résultat.' : `Aucun artiste avec au moins ${minimumArtistVersions} versions au catalogue.`;
+    list.replaceChildren(count ? rows : element('p', empty, 'empty'));
+  }
+
   function render() {
     const query = normalize(search.value.trim());
+    get('listen-all').disabled = !all().length;
+    get('listen-favorites').disabled = !favorites().length;
+    renderPlaylists();
+    if (view === 'artists') return renderArtists(query);
     const showingFavorites = view === 'favorites';
     const visibleGroups = groups.flatMap(group => {
       const recordings = group.recordings.filter(track =>
@@ -199,12 +263,9 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
     const candidates = visibleGroups.filter(group => !query || normalize([
       group.title, group.composer, ...(group.aliases || []),
       ...group.recordings.flatMap(version => [version.artist, version.album]),
-    ].join(' ')).includes(query));
+    ].join(' ')).includes(query)).sort(byTitle);
     const versionCount = candidates.reduce((total, group) => total + group.recordings.length, 0);
     get('count').textContent = `${candidates.length} (${versionCount} ${versionCount === 1 ? 'version' : 'versions'})`;
-    get('listen-all').disabled = !all().length;
-    get('listen-favorites').disabled = !favorites().length;
-    renderPlaylists();
     const rows = document.createDocumentFragment();
     for (const group of candidates) {
       const row = element('article', '', 'standard-row');
@@ -235,18 +296,8 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
       if (versions.length) {
         const choices = element('ul', '', 'standard-choices');
         for (const version of versions) {
-          const row = element('li');
           const label = [version.artist || 'Artiste inconnu', version.year].filter(Boolean).join(' – ');
-          const button = action(label, () => resume({type: 'recording', id: version.id}));
-          button.className = 'standard-choice';
-          button.setAttribute('aria-label', 'Écouter ' + label);
-          row.append(button);
-          if (publicRecordings.has(version.id)) {
-            const share = shareAction('Partager la version de ' + label, 'version-share',
-              () => shareLink('version', version.id, group.title + ' – ' + label));
-            row.append(share);
-          }
-          choices.append(row);
+          choices.append(versionChoice(version, label));
         }
         details.append(choices);
       } else details.append(element('p', 'Aucune version à écouter.', 'standard-unavailable'));
@@ -314,14 +365,14 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
   function showView(nextView) {
     if (view === nextView) return;
     view = nextView;
-    const showCollection = view === 'standards' || view === 'favorites';
+    const showCollection = Boolean(viewTitles[view]);
     for (const item of navigation) item.setAttribute('aria-pressed', String(item.dataset.library === view));
     get('collection').hidden = !showCollection;
     get('playlists').hidden = view !== 'playlists';
     get('import-panel').hidden = view !== 'import';
     if (showCollection) {
       search.value = '';
-      get('collection-title').textContent = view === 'favorites' ? 'Favoris' : 'Standards';
+      get('collection-title').textContent = viewTitles[view];
       get('listen-favorites').hidden = view !== 'favorites';
       render();
     }
