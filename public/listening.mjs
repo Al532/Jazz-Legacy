@@ -5,6 +5,13 @@ function recordingYear({year}) {
   return Number.isInteger(value) && value > 0 ? value : Number.MAX_SAFE_INTEGER;
 }
 
+function recordingLyrics(recording, standard) {
+  if (recording.instrumental === true || recording.vocal === false) return undefined;
+  for (const lyrics of [recording.lyrics, standard.lyrics]) {
+    if (typeof lyrics === 'string' && lyrics.trim()) return lyrics.trim();
+  }
+}
+
 export function recordingMediaIds(version) {
   return [version.videoId || version.youtube, version.previousYoutube, version.duplicateYoutube,
     ...(version.mediaAliases || [])].filter(Boolean);
@@ -24,7 +31,7 @@ export function buildLibrary(catalogue, items) {
       return {
         ...version, id: `${standard.id}:${recordingId}`,
         legacyId: version.legacyId || (version.duplicateYoutube ? `${standard.id}:${version.duplicateYoutube}` : undefined),
-        standardId: standard.id, title: standard.title, lyrics: version.lyrics || standard.lyrics, usualKey: standard.usualKey || saved?.usualKey,
+        standardId: standard.id, title: standard.title, lyrics: recordingLyrics(version, standard), usualKey: standard.usualKey || saved?.usualKey,
         key: version.key || saved?.versionKey,
         videoId, audioUrl, savedId: saved?.id,
         youtubeImportId: saved?.id === `youtube:${saved?.videoId}` ? saved.id : undefined,
@@ -50,7 +57,7 @@ export function buildLibrary(catalogue, items) {
     if (!groupsById.has(group.id)) custom.set(key, group);
     const {start, end, startMarked, ...metadata} = item;
     group.recordings.push({
-      ...metadata, id: item.id, savedId: item.id, standardId: group.id, title: group.title, lyrics: item.lyrics || group.lyrics,
+      ...metadata, id: item.id, savedId: item.id, standardId: group.id, title: group.title, lyrics: recordingLyrics(item, group),
       youtubeImportId: imported?.id, importVideoId: imported?.videoId,
       legacyId: imported ? item.legacyId || legacyVideos.get(item.videoId) : item.legacyId,
       usualKey: item.usualKey || group.usualKey, key: item.versionKey,

@@ -18,6 +18,19 @@ Pour télécharger des MP3 avant publication, lancer `scripts\telecharger_audio.
 
 L’envoi réutilise les fichiers R2 dont l’empreinte correspond. Il vérifie les nouveaux objets et le catalogue avant de modifier `jazz-legacy/current.json`. Un rafraîchissement en ligne relit ce pointeur. Les médias restent disponibles par leurs anciennes URL relatives dans le lecteur et l’ensemble du catalogue peut être rétabli indépendamment du code.
 
+### Paroles
+
+Le fichier facultatif `catalogue-local/paroles.json` associe des identifiants du catalogue à du texte. Utiliser l’identifiant du standard pour un texte commun ou la clé `standard:enregistrement` pour une prise précise. L’identifiant d’enregistrement est `previousYoutube`, `youtube` ou `id`, dans cet ordre. Pour une fiche sans identifiant, la clé utilise sa position dans la liste `versions`, à partir de zéro. Vérifier ces clés si l’ordre de la liste change. Les retours à la ligne s’écrivent `\n` en JSON.
+
+```json
+{
+  "standard-de-test": "Couplet\n\nRefrain",
+  "standard-de-test:TestVideo01": "Texte propre à cet enregistrement"
+}
+```
+
+`catalogue.bat verifier` valide les clés et les textes. Le fichier est conservé à côté du catalogue maître. Lors d’une publication, ses textes sont intégrés au catalogue public de l’édition. Le lecteur privilégie le texte de la prise, puis celui du standard. Il masque la section « Paroles » pour les prises explicitement instrumentales et celles sans texte.
+
 ## Changement d’adresse
 
 Les bibliothèques déjà synchronisées et les paroles personnelles restent dans le projet Supabase existant.

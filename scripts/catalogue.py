@@ -50,6 +50,27 @@ def remote(key):
     return 'r2:heads-audio/' + key
 
 
+def load_lyrics(root, catalogue):
+    entries = read(root / 'catalogue-local/paroles.json', {})
+    if not isinstance(entries, dict):
+        raise ValueError('paroles.json doit associer des identifiants à du texte.')
+    if not entries:
+        return
+    targets = {}
+    for standard in catalogue['standards']:
+        standard_id = standard['id']
+        targets[standard_id] = standard
+        for index, version in enumerate(standard['versions']):
+            recording_id = version.get('previousYoutube') or version.get('youtube') or version.get('id') or index
+            targets[f'{standard_id}:{recording_id}'] = version
+    for identifier, lyrics in entries.items():
+        if identifier not in targets:
+            raise ValueError(f'Identifiant inconnu dans paroles.json : {identifier}')
+        if not isinstance(lyrics, str) or not lyrics.strip() or len(lyrics) > 30000:
+            raise ValueError(f'Texte absent, invalide ou trop long dans paroles.json : {identifier}')
+        targets[identifier]['lyrics'] = lyrics.strip()
+
+
 def prepare(root, catalogue):
     title = input('Titre du standard à ajouter ou compléter : ').strip()
     if not title:
@@ -269,6 +290,8 @@ def main():
     args = parser.parse_args()
     root = args.dossier.resolve()
     catalogue = read(root / 'catalogue-local/catalogue-data.json')
+    if args.action in ('verifier', 'publier'):
+        load_lyrics(root, catalogue)
     if args.action == 'preparer':
         prepare(root, catalogue)
     elif args.action == 'verifier':

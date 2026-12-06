@@ -334,6 +334,12 @@ function updatePlayerUi(){
   const radio = listeningMode.type === 'all';
   updateCover(item);
   updateVersionOptions(item);
+  const lyrics = item?.lyrics || '';
+  const lyricsDetails = $('lyrics-details');
+  const lyricsText = $('current-lyrics');
+  lyricsDetails.hidden = !lyrics;
+  if (!lyrics) lyricsDetails.open = false;
+  if (lyricsText.textContent !== lyrics) lyricsText.textContent = lyrics;
   library.markPlayingStandard(item?.standardId);
   $('radio-intro').hidden = Boolean(item);
   $('now-playing').hidden = !item;

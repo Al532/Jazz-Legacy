@@ -65,9 +65,10 @@ body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 15% 
 .transport, .playlist-controls, .account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .transport { justify-content: center; gap: .6rem; margin: .85rem 0; }
 .playlist-controls { margin-top: .65rem; }
-#player-versions { margin-top: .65rem; border-top: 1px solid var(--line); padding-top: .4rem; }
+#player-versions, #lyrics-details { margin-top: .65rem; border-top: 1px solid var(--line); padding-top: .4rem; }
 .player-disclosure summary { min-height: 44px; padding: .65rem .25rem; color: var(--accent); cursor: pointer; }
 .player-disclosure .standard-choices { padding-left: .25rem; }
+.lyrics-text { padding: 0 .25rem .65rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .next-track { display: flex; align-items: center; justify-content: center; gap: .6rem; width: 100%; min-height: 44px; color: var(--accent); }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
