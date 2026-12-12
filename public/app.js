@@ -1,3 +1,4 @@
+import {nextAudio, fetchMp3} from './next-audio.mjs';
 import {clock,mergeItems,keyLabels} from './lib.mjs';
 import {groupByStandard, shuffle, shuffleStandards} from './listening.mjs';
 import {setupLibrary} from './library-ui.mjs';
@@ -12,6 +13,7 @@ import {setupTrackPitch} from './track-pitch.mjs';
 const $ = id => document.getElementById(id);
 const STORAGE = 'heads-standards-v1';
 const audio = $('audio');
+const prepared = nextAudio();
 const trackPitch = setupTrackPitch(audio, $('pitch-status'), $('settings-dialog'), $('midi-track-feedback'));
 const cover = $('player-cover');
 let coverIds = [];
@@ -94,6 +96,7 @@ function updateLibraryPlayback() {
     historyIds = historyIds.filter(id => members.has(id));
   }
   if (currentId && !current()) {
+    prepared.clear();
     operation++;
     currentId = null;
     trackPitch.reset();
@@ -384,6 +387,11 @@ function updatePlayerUi(){
 function playbackTime() { return youtubePlayer ? youtubePlayer.time() : audio.currentTime; }
 
 function pausePlayback() {
+  if (!positionReady && !youtubePlayer) {
+    operation++;
+    unloadAudio?.();
+    notify('');
+  }
   if (youtubePlayer) youtubePlayer.pause();
   else audio.pause();
   setPlaying(false);
@@ -406,6 +414,21 @@ function setPlaying(playing) {
   updatePlayerUi();
   updateMediaSession();
 }
+function prepareNext() {
+  if (!positionReady || youtubePlayer || audio.paused || !canGoNext() ||
+      !Number.isFinite(audio.duration) || audio.duration - audio.currentTime > 45) return;
+  if (!pending.length) pending = shuffledQueue(current());
+  const item = library.lookup(pending[0]);
+  if (!item) return;
+  if (offlineIds.has(item.id)) {
+    prepared.prepare(item.id, () => localAudio.get(item.id));
+  } else if (navigator.onLine && !navigator.connection?.saveData) {
+    const url = storedAudioIds.has(item.videoId) ? '/api/audio/' + item.videoId : item.audioUrl;
+    if (url?.startsWith('/api/audio/')) prepared.prepare(item.id, signal => fetchMp3(url, signal));
+  }
+}
+audio.addEventListener('timeupdate', prepareNext);
+
 function next({automatic = false} = {}) {
   if (!canGoNext()) return;
   if (!pending.length) pending = shuffledQueue(current());
@@ -462,10 +485,13 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
   notify('Chargement de l’audio…');
   updatePlayerUi();
 
+  const fileReady = prepared.take(id);
   let storedAudioStatus = skipStored ? 'readFailed' : undefined;
   try {
     let url;
-    if (offlineIds.has(item.id)) {
+    if (fileReady && !skipStored) {
+      url = objectUrl = URL.createObjectURL(fileReady);
+    } else if (offlineIds.has(item.id)) {
       const file = await localAudio.get(item.id);
       if (seq !== operation) return;
       if (file) url = objectUrl = URL.createObjectURL(file);
@@ -495,7 +521,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
     }
     if (!url) throw new Error('Audio indisponible');
     if (seq !== operation) return;
-    playingStoredAudio = !objectUrl && playingStoredAudio;
+    if (objectUrl) playingStoredAudio = Boolean(fileReady) && !offlineIds.has(id);
     applyTrackVolume(item);
     await startAudio(url);
     if (seq !== operation) return;
@@ -517,6 +543,7 @@ async function playItem(id, {skipStored = false, advanceOnError = true, automati
       setPlaying(false);
       return;
     }
+    if (fileReady && !skipStored && navigator.onLine) return playItem(id, {advanceOnError, automatic});
     if (playingStoredAudio && navigator.onLine) return playItem(item.id, {skipStored: true, advanceOnError, automatic});
     if (navigator.onLine && item.youtubeImportId) {
       if (automatic && document.hidden && skipUnavailable(Infinity)) return;
@@ -557,11 +584,9 @@ function startAudio(url) {
   return new Promise((resolve, reject) => {
     const cleanup = () => {
       if (unloadAudio === failed) unloadAudio = undefined;
-      audio.removeEventListener('loadedmetadata', clearLoadTimeout);
       audio.removeEventListener('error', failed);
-      clearLoadTimeout();
+      clearTimeout(timer);
     };
-    const clearLoadTimeout = () => clearTimeout(timer);
     const started = () => { cleanup(); resolve(); };
     const failed = () => { cleanup(); reject(new Error('Audio indisponible')); };
     const timer = setTimeout(() => {
@@ -569,7 +594,6 @@ function startAudio(url) {
       failed();
     }, 13000);
     unloadAudio = failed;
-    audio.addEventListener('loadedmetadata', clearLoadTimeout);
     audio.addEventListener('error', failed);
     audio.src = url;
     // Request playback now so a hidden page does not need another event to start it.
@@ -656,10 +680,16 @@ function updateMediaSession() {
     try { session.setActionHandler(action, handler); } catch {}
   }
 }
-audio.addEventListener('ended',autoAdvance);
-audio.addEventListener('pause', () => { if (!youtubePlayer && audio.paused && isPlaying) setPlaying(false); });
+function checkEnd() {
+  if (!youtubePlayer && audio.ended && isPlaying) autoAdvance();
+}
+audio.addEventListener('ended', checkEnd);
+window.addEventListener('pageshow', checkEnd);
+document.addEventListener('resume', checkEnd);
+audio.addEventListener('pause', () => { if (!youtubePlayer && audio.paused && !audio.ended && isPlaying) setPlaying(false); });
 audio.addEventListener('error',()=>{if (positionReady) playItem(currentId, {skipStored: true});});
 setInterval(()=>{
+  checkEnd();
   if (positionReady && youtubePlayer) { currentTime = youtubePlayer.time(); duration = youtubePlayer.duration(); }
   else if(positionReady && audio.readyState>0){currentTime=audio.currentTime;duration=Number.isFinite(audio.duration)?audio.duration:duration;}
   $('time-current').textContent = clock(currentTime);
@@ -754,7 +784,7 @@ window.addEventListener('jazz-session-changed', () => {
 window.addEventListener('offline', render);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) youtubePlayer?.background();
-  else syncNow();
+  else { checkEnd(); syncNow(); }
 });
 // Android peut transmettre le lien dans le champ « text ».
 const query=new URLSearchParams(location.search);
