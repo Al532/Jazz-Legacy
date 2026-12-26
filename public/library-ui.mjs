@@ -263,6 +263,7 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
     const candidates = visibleGroups.filter(group => !query || normalize([
       group.title, group.composer, ...(group.aliases || []),
       ...group.recordings.flatMap(version => [version.artist, version.album]),
+      ...(group.externalReferences || []).map(ref => ref.label),
     ].join(' ')).includes(query)).sort(byTitle);
     const versionCount = candidates.reduce((total, group) => total + group.recordings.length, 0);
     get('count').textContent = `${candidates.length} (${versionCount} ${versionCount === 1 ? 'version' : 'versions'})`;
@@ -300,7 +301,22 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
           choices.append(versionChoice(version, label));
         }
         details.append(choices);
-      } else details.append(element('p', 'Aucune version à écouter.', 'standard-unavailable'));
+      }
+      const references = showingFavorites ? [] : (group.externalReferences || [])
+        .filter(ref => /^[a-zA-Z0-9_-]{11}$/.test(ref.videoId));
+      if (references.length) {
+        const links = element('ul', '', 'standard-choices');
+        for (const ref of references) {
+          const item = element('li');
+          const link = element('a', ref.label + ' ↗', 'external-recording');
+          link.href = 'https://www.youtube.com/watch?v=' + ref.videoId;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          item.append(link);
+          links.append(item);
+        }
+        details.append(element('p', 'YouTube · prises à vérifier', 'standard-unavailable'), links);
+      } else if (!versions.length) details.append(element('p', 'Aucune version à écouter.', 'standard-unavailable'));
       row.append(details);
       rows.append(row);
     }
