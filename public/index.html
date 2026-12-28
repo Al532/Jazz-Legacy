@@ -39,6 +39,7 @@
             <p class="playing-sub" id="current-sub"></p>
           </div>
           <div class="recording-actions">
+            <button id="review-current" hidden type="button"></button>
             <button id="favorite-track" class="favorite-star" type="button" aria-label="Version favorite" aria-pressed="false" disabled><span aria-hidden="true">☆</span></button>
             <button id="share-version" type="button" class="share-button" aria-label="Partager la version en cours" title="Partager la version en cours" disabled></button>
           </div>
@@ -214,6 +215,16 @@
     <p id="midi-status" role="status"></p>
     <div id="midi-track-feedback" class="share-status pitch-status" role="status"></div>
   </section>
+</dialog>
+<dialog id="review-dialog" class="dialog" aria-labelledby="review-heading">
+  <div class="dialog-top"><h2 id="review-heading">Prise à revoir</h2>
+    <form method="dialog"><button class="close" aria-label="Fermer">×</button></form></div>
+  <p id="review-title"></p>
+  <label for="review-note">Note privée (facultative)</label>
+  <textarea id="review-note" rows="3" maxlength="1000" placeholder="Mauvaise prise, doublon, date à corriger…" autofocus></textarea>
+  <p id="review-error" role="alert"></p>
+  <button type="button" class="btn-outline" id="review-save">Enregistrer</button>
+  <button type="button" class="btn-outline" id="review-remove">Retirer le drapeau</button>
 </dialog>
 <dialog id="share-dialog" class="dialog" aria-labelledby="share-heading">
   <div class="dialog-top">

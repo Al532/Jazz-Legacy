@@ -1,3 +1,4 @@
+import {reviewSession} from './reviews.mjs';
 import {supabasePublishableKey, supabaseUrl} from './supabase-config.mjs';
 import {libraryFromRecords, libraryRecords, queueChanges, queueGuestAdditions} from './sync.mjs';
 
@@ -42,6 +43,7 @@ export function setupAccount(library, renderPlayer) {
     initialized = true;
     session = next;
     if (same) return;
+    void reviewSession(client, next?.user.id);
     clearTimeout(timer);
     profile = next ? read(profileKey(next.user.id), {records: {}, pending: {}}) : null;
     $('account-connected').hidden = !next;

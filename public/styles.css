@@ -154,3 +154,9 @@ input[type=search], select, .dialog input, .import-panel input { width: 100%; pa
   .transport { gap: .3rem; }
 }
 .standard-choices .external-recording { color: inherit; padding: .5rem 0; text-underline-offset: .2em; overflow-wrap: anywhere; }
+.review-flag { color:var(--muted); font:1.55rem/1 system-ui; padding:0; width:44px; height:44px; flex:none; border:none; border-radius:.55rem; background:transparent; }
+.review-flag:hover,.review-flag[aria-pressed=true] {color:var(--accent); background:var(--inset)}
+.external-recording {flex:1; min-width:0}
+#review-note {box-sizing:border-box; width:100%; padding:.7rem; font:inherit; border:1px solid var(--line); background:var(--inset); color:inherit; border-radius:.55rem}
+#review-title {overflow-wrap:anywhere}
+@media(max-width:540px){.recording-actions:has(.review-flag:not([hidden])){flex-wrap:wrap;max-width:96px}}

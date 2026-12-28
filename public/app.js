@@ -1,3 +1,4 @@
+import {reviewButton} from './reviews.mjs';
 import {nextAudio, fetchMp3} from './next-audio.mjs';
 import {clock,mergeItems,keyLabels} from './lib.mjs';
 import {groupByStandard, shuffle, shuffleStandards} from './listening.mjs';
@@ -349,6 +350,7 @@ function updatePlayerUi(){
   $('listen-all').hidden = Boolean(item) && radio;
   $('radio-start-label').textContent = item ? 'Écouter des standards au hasard' : 'Lancer l’écoute';
   $('listening-mode').textContent = scopeLabel || 'En écoute';
+  reviewButton(item && library.publicRecording(item.id), $('review-current'));
   const favorite = $('favorite-track');
   const isFavorite = !!item && library.isFavorite(item.id);
   favorite.disabled = !item;

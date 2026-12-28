@@ -1,3 +1,4 @@
+import {reviewButton} from './reviews.mjs';
 import {addPlaylistVersion, buildLibrary, byTitle, catalogueArtists, keepImportsInPlaylists, playable, playlistRecordings,
   playlistVersionRefs, recordingMediaIds, removePlaylistRecording} from './listening.mjs';
 
@@ -204,6 +205,7 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
     if (available && !subtitle) button.setAttribute('aria-label', 'Écouter ' + label);
     row.append(button);
     if (publicRecordings.has(version.id)) {
+      row.append(reviewButton(version));
       const credit = [version.artist || 'Artiste inconnu', version.year].filter(Boolean).join(' – ');
       row.append(shareAction('Partager ' + version.title + ' – ' + credit, 'version-share',
         () => shareLink('version', version.id, version.title + ' – ' + credit)));
@@ -308,11 +310,11 @@ export function setupLibrary({items, publicItems, canListen, listen, shareLink, 
         const links = element('ul', '', 'standard-choices');
         for (const ref of references) {
           const item = element('li');
-          const link = element('a', ref.label + ' ↗', 'external-recording');
+          const link = element('a', ref.label + (ref.reviewTag === 'referenceOnly' ? ' · comparaison' : ref.reviewTag === 'originalCandidate' ? ' · originale possible' : '') + ' ↗', 'external-recording');
           link.href = 'https://www.youtube.com/watch?v=' + ref.videoId;
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
-          item.append(link);
+          item.append(link, reviewButton({id:group.id + ':external:' + ref.videoId, title:group.title, artist:ref.label}));
           links.append(item);
         }
         details.append(element('p', 'YouTube · prises à vérifier', 'standard-unavailable'), links);
